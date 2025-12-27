@@ -1,3 +1,4 @@
+import processing.video.*;
 import java.util.ArrayList;
 
 ArrayList<Warper> warpers = new ArrayList<Warper>();
@@ -18,6 +19,7 @@ void setup() {
   println("- P: Add new plane");
   println("- S: Select next plane");
   println("- I: Load IMAGE for selected plane (or click on plane)");
+  println("- V: Load VIDEO (MP4) for selected plane");
   println("- H: Toggle hide/show handles");
 }
 
@@ -53,6 +55,8 @@ void keyPressed() {
     showHandles = !showHandles;
   } else if ((key == 'i' || key == 'I') && selectedWarperIndex >= 0) {
     selectInput("Choose an image for plane " + (selectedWarperIndex + 1), "imageSelected");
+  } else if ((key == 'v' || key == 'V') && selectedWarperIndex >= 0) {
+    selectInput("Choose an MP4 video for plane " + (selectedWarperIndex + 1), "videoSelected");
   }
 }
 
@@ -60,6 +64,13 @@ void imageSelected(File selection) {
   if (selection != null && selectedWarperIndex >= 0) {
     Warper w = warpers.get(selectedWarperIndex);
     w.setImage(selection.getAbsolutePath());
+  }
+}
+
+void videoSelected(File selection) {
+  if (selection != null && selectedWarperIndex >= 0) {
+    Warper w = warpers.get(selectedWarperIndex);
+    w.setVideo(selection.getAbsolutePath());
   }
 }
 
@@ -93,6 +104,10 @@ void mouseReleased() {
   }
 }
 
+void movieEvent(Movie m) {
+  m.read();
+}
+
 // Helper to add a new warper with offset position
 void addNewWarper() {
   float w = 400 + random(-100, 100);  // Random size/offset for variety
@@ -100,13 +115,16 @@ void addNewWarper() {
   float left = (width - w)/2 + random(-200, 200);
   float top  = (height - h)/2 + random(-100, 100);
   
-  Warper newW = new Warper(left, top, w, h);
+  Warper newW = new Warper(this, left, top, w, h);
   warpers.add(newW);
 }
 
 // Warper class for each plane
 class Warper {
+  PApplet parent;
   PImage img;
+  Movie vid;
+  boolean isVideo = false;
   PImage placeholder;  // Grid if no media
   
   float[] dstX = new float[4];
@@ -117,7 +135,8 @@ class Warper {
   int selectedCorner = -1;
   float dragOffsetX, dragOffsetY;
   
-  Warper(float left, float top, float w, float h) {
+  Warper(PApplet p, float left, float top, float w, float h) {
+    parent = p;
     dstX[0] = left;         dstY[0] = top;
     dstX[1] = left + w;     dstY[1] = top;
     dstX[2] = left + w;     dstY[2] = top + h;
@@ -128,10 +147,23 @@ class Warper {
   
   void setImage(String path) {
     img = loadImage(path);
+    if (img != null) {
+      isVideo = false;
+      vid = null;
+    }
+  }
+  
+  void setVideo(String path) {
+    if (vid != null) vid.stop();
+    vid = new Movie(parent, path);
+    vid.loop();
+    vid.play();
+    isVideo = true;
+    img = null;
   }
   
   void renderMesh() {
-    PImage tex = (img != null) ? img : placeholder;
+    PImage tex = getTexture();
     if (tex == null) return;
     
     noStroke();
@@ -186,6 +218,19 @@ class Warper {
       ellipse(dstX[i], dstY[i], 24, 24);
       noFill();
       rect(dstX[i]-12, dstY[i]-12, 24, 24);
+    }
+  }
+  
+  PImage getTexture() {
+    if (isVideo && vid != null) {
+      if (vid.available()) {
+        vid.read();
+      }
+      return vid;
+    } else if (img != null) {
+      return img;
+    } else {
+      return placeholder;
     }
   }
   
